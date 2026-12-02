@@ -10,6 +10,7 @@ const CONFIG = {
   text: { fadeSpeed: 3 },
   stageStartTime: 3,
   ui: { x: 10, y: 10, width: 200, height: 135, barWidth: 170, barHeight: 20 },
+  bomb: { timer: 3 },
 };
 
 const STAGES = [
@@ -39,6 +40,7 @@ let ASSET_PATHS = {
   bonus: 'data/circle2.png',
   portal: 'data/burst.png',
   attackSFX: 'data/burst.mp3',
+  bomb: 'data/bomb.png',
 };
 
 const Cell = {
@@ -217,6 +219,57 @@ class Portal {
 }
 
 
+class Bomb {
+  constructor(gridObject) {
+    this.gridObject = gridObject;
+    this.image = ASSET_PATHS.bomb;
+    this.cell = { x: 0, y: 0 };
+    this.maxTimer = CONFIG.bomb.timer * 60;
+    this.timer = this.maxTimer;
+    this.explosing = false;
+    this.effectAlpha = 0;
+  }
+
+  spawn() {
+    this.cell = this.gridObject.randomCell();
+    this.timer = this.maxTimer;
+    this.effectAlpha = 0;
+    this.explosing = false;
+  }
+
+  draw() {
+    const size = 3 * this.gridObject.cellSize;
+    const { x, y } = this.gridObject.toPixel(this.cell);
+
+    this.timer--;
+    this.effectAlpha -= CONFIG.effect.fadeSpeed;
+
+    noStroke();
+    fill(255, 120, 0, this.effectAlpha);
+    rect(x - 80, y - 80, size, size);
+
+    if(this.timer > 0){
+      image(this.image, x + 10, y + 10, 60, 60);
+
+      noStroke();
+      fill(255);
+      textSize(22);
+      text(floor(this.timer / 60), x + 34, y - 12);
+    }
+    else{
+      if(this.explosing == false){
+          this.explosing = true;
+          this.effectAlpha = 255;
+      }
+      else{
+        if(this.timer < -200)this.spawn();
+      }
+
+    }
+  }
+}
+
+
 class Hud {
   constructor(){
     this.stage = 1;
@@ -272,6 +325,7 @@ class Game {
     this.player = new Player(this.grid);
     this.bonus = new Bonus(this.grid);
     this.portal = new Portal(this.grid);
+    this.bomb = new Bomb(this.grid);
     this.hud = new Hud();
     this.attackSFX = ASSET_PATHS.attackSFX;
 
@@ -301,6 +355,7 @@ class Game {
     for(let i = 0; i < STAGES[this.stage - 1].enemyCount; i++){
       this.monsters.push(new Monster(this.grid, this.monsters));
     }
+    this.bomb.spawn();
   }
 
   nextStage() {
@@ -351,6 +406,7 @@ class Game {
     this.bonus.draw();
     this.score += this.bonus.tryCollect(this.player.cell);
     this.portal.draw(this.theta);
+    this.bomb.draw();
     this.player.draw();
 
     for(const m of this.monsters){
@@ -390,6 +446,8 @@ class Game {
     for (const m of this.monsters) {
       if (m.alive && Cell.isSame(this.player.cell, m.cell)) return true;
     }
+    if(this.bomb.effectAlpha > 150 && abs(this.bomb.cell.x - this.player.cell.x) <= 1 && abs(this.bomb.cell.y - this.player.cell.y) <= 1) return true;
+    
     return false;
   }
 
@@ -469,6 +527,7 @@ async function setup() {
     bonus: await loadImage(ASSET_PATHS.bonus),
     portal: await loadImage(ASSET_PATHS.portal),
     attackSFX: await loadSound(ASSET_PATHS.attackSFX),
+    bomb: await loadImage(ASSET_PATHS.bomb),
   };
   ASSET_PATHS = assets;
   game = new Game();
